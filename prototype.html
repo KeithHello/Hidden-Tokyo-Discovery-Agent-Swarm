@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hidden Tokyo Scout Network — プロトタイプ</title>
+<style>
+  :root {
+    --paper: #F6F1E7;
+    --paper-2: #EFE9DB;
+    --surface: #FFFFFF;
+    --surface-2: #FFFDF8;
+    --ink: #201E1A;
+    --ink-mid: #55524B;
+    --ink-faint: #8B877C;
+    --line: #D9D5C8;
+    --hairline: #E8E3D7;
+    --verify: #5C8A1E;
+    --verify-bg: #EEF4E0;
+    --live: #6DA02A;
+    --cs: #B26B12;
+    --ph: #1D8F6B;
+    --me: #6E63D6;
+    --ne: #CF5327;
+    --shadow: 0 18px 40px -22px rgba(52,44,28,0.35);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, 'Segoe UI', 'Hiragino Kaku Gothic ProN', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ambient depth + subtle grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(1100px 620px at 82% -8%, rgba(178,107,18,0.10), transparent 60%),
+      radial-gradient(900px 560px at -6% 108%, rgba(110,99,214,0.09), transparent 60%),
+      radial-gradient(700px 480px at 120% 60%, rgba(207,83,39,0.06), transparent 60%);
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.55;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  }
+
+  .app { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 56px 22px 72px; }
+
+  /* ---------- Header lockup ---------- */
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 26px; }
+  .head-kicker {
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em;
+    color: var(--ink-faint); margin-bottom: 10px;
+  }
+  .head h1 {
+    font-size: clamp(1.6rem, 3.6vw, 2.35rem); font-weight: 600; letter-spacing: 0.01em;
+    line-height: 1.18; color: var(--ink); max-width: 24ch;
+  }
+  .head h1 .accent { color: var(--cs); }
+
+  .live-badge {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
+    color: var(--ink-mid); background: var(--surface); border: 0.5px solid var(--line);
+    padding: 7px 12px; border-radius: 999px; box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset;
+    transition: color 0.4s, border-color 0.4s;
+  }
+  .live-badge.on { color: var(--verify); border-color: rgba(92,138,30,0.5); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); transition: background 0.4s; }
+  .live-badge.on .live-dot { background: var(--live); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(109,160,42,0.4); } 50% { opacity: 0.55; transform: scale(0.7); box-shadow: 0 0 0 5px rgba(109,160,42,0); } }
+
+  /* ---------- Pitch ---------- */
+  .pitch {
+    font-size: clamp(1rem, 1.9vw, 1.22rem); line-height: 1.6; color: var(--ink-mid);
+    max-width: 44ch; margin-bottom: 40px; font-weight: 400;
+  }
+  .pitch b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- Scout grid ---------- */
+  .scouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 26px; }
+  .scout-card {
+    position: relative; overflow: hidden; border: 0.5px solid var(--line); border-radius: 16px;
+    padding: 15px 14px; background: var(--surface); cursor: pointer;
+    transition: transform 0.55s cubic-bezier(0.22,1,0.36,1), box-shadow 0.55s, border-color 0.45s, background 0.45s;
+  }
+  .scout-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+  .scout-card.active { background: var(--surface-2); box-shadow: var(--shadow); }
+  .scout-card.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  .scout-card.selected {
+    border-color: color-mix(in srgb, var(--accent) 72%, var(--line));
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 42%, transparent), var(--shadow);
+  }
+  .scout-scan {
+    position: absolute; left: 0; top: 0; height: 2px; width: 0; background: var(--accent);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .scout-card.crawling .scout-scan { opacity: 1; animation: scan 1.15s cubic-bezier(0.5,0,0.2,1) infinite; }
+  @keyframes scan { 0% { width: 0; left: 0; } 55% { width: 100%; left: 0; } 100% { width: 0; left: 100%; } }
+
+  .scout-top { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+  .scout-avatar {
+    width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: #fff; flex-shrink: 0;
+    background: var(--accent); box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .scout-name { font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.15; }
+  .scout-role { font-size: 10px; color: var(--ink-faint); margin-top: 2px; }
+
+  .scout-status {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-faint);
+    display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
+  }
+  .scout-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line); transition: background 0.4s; }
+  .scout-card.crawling .scout-status { color: var(--accent); }
+  .scout-card.crawling .dot { background: var(--accent); animation: pulse 1.3s ease-in-out infinite; }
+  .scout-card.monitoring .scout-status { color: var(--verify); }
+  .scout-card.monitoring .dot { background: var(--verify); animation: none; }
+
+  .scout-finds { font-size: 24px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .scout-finds span { font-size: 10px; color: var(--ink-faint); font-weight: 500; letter-spacing: 0.02em; }
+
+  /* ---------- Controls ---------- */
+  .controls { display: flex; gap: 10px; margin-bottom: 24px; align-items: center; }
+  .btn {
+    padding: 13px 26px; border-radius: 999px; border: 0.5px solid var(--ink);
+    background: var(--ink); color: #F6F1E7; font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em;
+    cursor: pointer; font-family: inherit; transition: transform 0.25s, box-shadow 0.25s, opacity 0.25s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgba(32,30,26,0.7); }
+  .btn:active { transform: translateY(0); }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--ink); box-shadow: none; }
+  .btn:disabled { opacity: 0.35; cursor: default; transform: none; box-shadow: none; }
+  .filter-hint { font-size: 10.5px; color: var(--ink-faint); letter-spacing: 0.02em; margin-left: auto; }
+  .filter-hint b { color: var(--ink-mid); font-weight: 600; }
+
+  /* ---------- View tabs ---------- */
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--paper-2); border: 0.5px solid var(--line); border-radius: 999px; margin-bottom: 16px; }
+  .tab {
+    border: none; background: transparent; font-family: inherit; font-size: 11.5px; font-weight: 600;
+    letter-spacing: 0.03em; color: var(--ink-faint); padding: 8px 18px; border-radius: 999px; cursor: pointer;
+    transition: color 0.3s, background 0.3s, box-shadow 0.3s;
+  }
+  .tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px -1px rgba(52,44,28,0.25); }
+
+  .panel { display: none; margin-bottom: 18px; }
+  .panel.show { display: block; animation: panelIn 0.45s cubic-bezier(0.22,1,0.36,1); }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Console / feed ---------- */
+  .console { border: 0.5px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; box-shadow: var(--shadow); }
+  .console-head {
+    padding: 13px 18px; border-bottom: 0.5px solid var(--hairline); display: flex; justify-content: space-between; align-items: center;
+    background: linear-gradient(var(--paper), var(--paper-2));
+  }
+  .console-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); }
+  .console-stats { font-size: 10.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+  .feed { padding: 6px 0; }
+  .feed-item {
+    display: flex; gap: 14px; padding: 13px 18px; border-left: 2px solid transparent;
+    opacity: 0; transform: translateX(-10px); max-height: 0; overflow: hidden;
+    transition: opacity 0.55s cubic-bezier(0.22,1,0.36,1), transform 0.55s cubic-bezier(0.22,1,0.36,1), max-height 0.55s ease, background 0.4s;
+  }
+  .feed-item.visible { opacity: 1; transform: translateX(0); max-height: 240px; }
+  .feed-item + .feed-item { border-top: 0.5px solid var(--hairline); }
+  .feed-item.verified { background: var(--verify-bg); border-left-color: var(--verify); }
+  .feed-time { font-size: 10.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; width: 42px; flex-shrink: 0; padding-top: 3px; letter-spacing: 0.02em; }
+  .feed-body { flex: 1; min-width: 0; }
+  .feed-tag {
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+    padding: 3px 9px; border-radius: 999px; display: inline-block; margin-bottom: 6px;
+  }
+  .feed-text { font-size: 13px; color: var(--ink-mid); line-height: 1.7; }
+  .feed-text strong { font-weight: 600; color: var(--ink); }
+  .feed-verify { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--verify); font-weight: 600; margin-top: 7px; letter-spacing: 0.02em; }
+  .feed-verify::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--verify); }
+
+  /* ---------- Map view (3D tilted) ---------- */
+  .map {
+    position: relative; height: 460px; border: 0.5px solid var(--line); border-radius: 18px;
+    overflow: hidden; box-shadow: var(--shadow);
+    background: linear-gradient(155deg, #F4EFE4, #EBE4D4);
+    perspective: 1000px;
+  }
+  .map-plane {
+    position: absolute; inset: -18% -6%; transform-style: preserve-3d;
+    transform: rotateX(48deg) scale(0.92); transform-origin: 50% 42%;
+    transition: transform 0.7s cubic-bezier(0.22,1,0.36,1);
+  }
+  .map-base { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .map-sweep { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(178,107,18,0.12), transparent); }
+  .map.live .map-sweep { opacity: 1; animation: sweep 3.6s linear infinite; }
+  @keyframes sweep { 0% { transform: translateX(-70%); } 100% { transform: translateX(170%); } }
+  .map-cap {
+    position: absolute; left: 16px; bottom: 14px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em;
+    color: var(--ink-faint); background: rgba(255,255,255,0.72);
+    padding: 5px 11px; border-radius: 999px; border: 0.5px solid var(--hairline); z-index: 10;
+  }
+  .pin {
+    position: absolute; text-align: center; opacity: 0;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.55s cubic-bezier(0.22,1,0.36,1);
+  }
+  .pin.visible { opacity: 1; }
+  .pin.dim { opacity: 0.16; }
+  .pin-stem {
+    position: absolute; bottom: 0; left: 50%; width: 2px;
+    height: calc(var(--lift, 16) * 1px);
+    transform: translateX(-50%);
+    background: linear-gradient(to top, transparent, color-mix(in srgb, var(--accent) 55%, #fff));
+    border-radius: 1px;
+  }
+  .pin-dot {
+    width: 15px; height: 15px; border-radius: 50%; background: var(--accent);
+    border: 2.5px solid #fff; position: relative; z-index: 2;
+    margin-bottom: calc(var(--lift, 16) * 1px);
+    box-shadow: 0 2px 6px -1px rgba(52,44,28,0.35);
+    transition: margin-bottom 0.6s cubic-bezier(0.22,1,0.36,1), box-shadow 0.4s;
+  }
+  .pin.visible .pin-dot { box-shadow: 0 4px 12px -3px rgba(52,44,28,0.5); }
+  .pin-shadow {
+    position: absolute; bottom: -4px; left: 50%;
+    width: calc(10px + var(--lift, 16) * 0.5px); height: 5px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse, rgba(52,44,28,0.32), transparent 70%);
+    border-radius: 50%;
+    transition: width 0.6s, opacity 0.6s;
+  }
+  .pin-halo { position: absolute; left: 50%; bottom: calc(var(--lift, 16) * 1px + 7.5px); width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; transform: translate(-50%, 50%); }
+  .pin.confirmed .pin-halo { opacity: 1; animation: halo 1.9s ease-out infinite; }
+  @keyframes halo { 0% { transform: translate(-50%,50%) scale(1); opacity: 0.7; } 100% { transform: translate(-50%,50%) scale(3.6); opacity: 0; } }
+  .pin.confirmed .pin-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent), 0 4px 12px -3px rgba(52,44,28,0.5); }
+  .pin-label {
+    margin-top: 5px; font-size: 11px; font-weight: 600; color: var(--ink); background: rgba(255,255,255,0.92);
+    padding: 3px 9px; border-radius: 8px; white-space: nowrap; border: 0.5px solid var(--line);
+    box-shadow: 0 3px 8px -4px rgba(52,44,28,0.4);
+    transform: rotateX(-48deg); transform-origin: top center;
+  }
+  .pin-label b { display: block; font-size: 9px; font-weight: 600; color: var(--ink-faint); letter-spacing: 0.03em; margin-top: 1px; }
+
+  /* ---------- Timeline view ---------- */
+  .timeline { border: 0.5px solid var(--line); border-radius: 18px; padding: 20px 22px 18px; background: var(--surface); box-shadow: var(--shadow); }
+  .tl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  .tl-head-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); }
+  .tl-head-note { font-size: 10px; color: var(--ink-faint); letter-spacing: 0.02em; }
+  .tl-scale { position: relative; height: 15px; margin-left: 46px; margin-bottom: 6px; }
+  .tl-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 9.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .tl-lane { position: relative; display: flex; align-items: center; height: 54px; transition: opacity 0.4s; }
+  .tl-lane + .tl-lane { border-top: 0.5px solid var(--hairline); }
+  .tl-lane.dim { opacity: 0.2; }
+  .tl-chip { width: 38px; flex-shrink: 0; font-size: 10px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 7px; text-align: center; padding: 4px 0; letter-spacing: 0.03em; }
+  .tl-track { position: relative; flex: 1; height: 100%; margin-left: 8px; }
+  .tl-bar {
+    position: absolute; top: 50%; height: 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 38%, transparent);
+    transform: translateY(-50%) scaleX(0); transform-origin: left center;
+    transition: transform 0.7s cubic-bezier(0.22,1,0.36,1) 0.12s;
+  }
+  .tl-lane.visible .tl-bar { transform: translateY(-50%) scaleX(1); }
+  .tl-marker {
+    position: absolute; top: 50%; width: 13px; height: 13px; border-radius: 50%; background: var(--accent);
+    border: 2.5px solid #fff; box-shadow: 0 3px 7px -2px rgba(52,44,28,0.4); z-index: 2;
+    transform: translate(-50%, -50%) scale(0); transition: transform 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.05s;
+  }
+  .tl-lane.visible .tl-marker { transform: translate(-50%, -50%) scale(1); }
+  .tl-name { position: absolute; top: 3px; font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; opacity: 0; transition: opacity 0.5s 0.3s; }
+  .tl-deadline { position: absolute; bottom: 3px; font-size: 10px; font-weight: 600; color: var(--ink-faint); white-space: nowrap; opacity: 0; transition: opacity 0.5s 0.45s; }
+  .tl-lane.visible .tl-name, .tl-lane.visible .tl-deadline { opacity: 1; }
+  .tl-lane.confirmed .tl-marker { box-shadow: 0 0 0 3px color-mix(in srgb, var(--verify) 30%, transparent), 0 3px 7px -2px rgba(52,44,28,0.4); }
+  .tl-lane.confirmed .tl-deadline { color: var(--verify); }
+
+  /* ---------- Cross-reference ---------- */
+  .xref { border: 0.5px solid var(--line); border-radius: 18px; padding: 20px; background: var(--surface); box-shadow: var(--shadow); opacity: 0; transform: translateY(10px); transition: opacity 0.6s, transform 0.6s; }
+  .xref.visible { opacity: 1; transform: translateY(0); }
+  .xref-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-faint); margin-bottom: 15px; }
+  .xref-chain { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .xref-node {
+    font-size: 11.5px; padding: 7px 12px; border-radius: 999px; font-weight: 600;
+    opacity: 0; transform: translateY(6px); transition: opacity 0.5s, transform 0.5s;
+  }
+  .xref.visible .xref-node:nth-child(1) { transition-delay: 0.1s; }
+  .xref.visible .xref-node:nth-child(3) { transition-delay: 0.35s; }
+  .xref.visible .xref-node:nth-child(5) { transition-delay: 0.6s; }
+  .xref.visible .xref-node { opacity: 1; transform: translateY(0); }
+  .xref-arrow { color: var(--line); font-size: 15px; font-weight: 600; opacity: 0; transition: opacity 0.5s 0.5s; }
+  .xref.visible .xref-arrow { opacity: 1; }
+  .xref-result {
+    margin-top: 15px; font-size: 12.5px; color: var(--verify); font-weight: 600; line-height: 1.6;
+    background: var(--verify-bg); padding: 12px 15px; border-radius: 12px;
+    opacity: 0; transform: translateY(6px); transition: opacity 0.5s 0.75s, transform 0.5s 0.75s;
+  }
+  .xref.visible .xref-result { opacity: 1; transform: translateY(0); }
+
+  /* ---------- Footer ---------- */
+  .foot { margin-top: 34px; text-align: center; font-size: 10.5px; color: var(--ink-faint); letter-spacing: 0.04em; line-height: 1.7; }
+  .foot b { color: var(--ink-mid); font-weight: 600; }
+
+  @media (max-width: 640px) {
+    .app { padding: 36px 16px 56px; }
+    .scouts { grid-template-columns: repeat(2, 1fr); }
+    .head { flex-direction: column; }
+    .filter-hint { display: none; }
+    .map { height: 360px; perspective: none; }
+    .map-plane { transform: none; inset: 0; }
+    .pin-label { transform: none; }
+    .pin-stem { display: none; }
+    .pin-dot { margin-bottom: 0; }
+    .pin-shadow { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition-duration: 0.01ms !important; }
+    .map { perspective: none; }
+    .map-plane { transform: none; inset: 0; }
+    .pin-label { transform: none; }
+    .pin-stem { display: none; }
+    .pin-dot { margin-bottom: 0; }
+    .pin-shadow { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="head">
+    <div>
+      <div class="head-kicker">吉祥寺エリア · 探索スウォーム</div>
+      <h1>隠れた東京を、<span class="accent">消える前に</span>見つける。</h1>
+    </div>
+    <div class="live-badge" id="liveBadge"><span class="live-dot"></span><span id="badgeText">待機中</span></div>
+  </header>
+
+  <p class="pitch">
+    東京の本当にいい店は、ウェブサイトも地図ピンも英語もありません。日本語のInstagram投稿、地元のブログ、Twitterのスレッド、イベント情報の中にだけ存在します。<b>4体のスカウトがあなたの代わりにその世界を読み解き</b>、検索エンジンには決して出てこない場所を掘り起こします。
+  </p>
+
+  <div class="scouts">
+    <div class="scout-card" id="scout0" data-scout="CS" style="--accent: var(--cs);" onclick="filterScout(0)">
+      <div class="scout-scan"></div>
+      <div class="scout-top">
+        <div class="scout-avatar">CS</div>
+        <div><div class="scout-name">コーヒースカウト</div><div class="scout-role">喫茶店 &amp; カフェ</div></div>
+      </div>
+      <div class="scout-status"><span class="dot"></span><span id="txt0">待機中</span></div>
+      <div class="scout-finds" id="cnt0">0 <span>件</span></div>
+    </div>
+    <div class="scout-card" id="scout1" data-scout="PH" style="--accent: var(--ph);" onclick="filterScout(1)">
+      <div class="scout-scan"></div>
+      <div class="scout-top">
+        <div class="scout-avatar">PH</div>
+        <div><div class="scout-name">ペーパーハンター</div><div class="scout-role">本 &amp; zine</div></div>
+      </div>
+      <div class="scout-status"><span class="dot"></span><span id="txt1">待機中</span></div>
+      <div class="scout-finds" id="cnt1">0 <span>件</span></div>
+    </div>
+    <div class="scout-card" id="scout2" data-scout="ME" style="--accent: var(--me);" onclick="filterScout(2)">
+      <div class="scout-scan"></div>
+      <div class="scout-top">
+        <div class="scout-avatar">ME</div>
+        <div><div class="scout-name">マーケットアイ</div><div class="scout-role">イベント &amp; 縁日</div></div>
+      </div>
+      <div class="scout-status"><span class="dot"></span><span id="txt2">待機中</span></div>
+      <div class="scout-finds" id="cnt2">0 <span>件</span></div>
+    </div>
+    <div class="scout-card" id="scout3" data-scout="NE" style="--accent: var(--ne);" onclick="filterScout(3)">
+      <div class="scout-scan"></div>
+      <div class="scout-top">
+        <div class="scout-avatar">NE</div>
+        <div><div class="scout-name">ナイトイヤー</div><div class="scout-role">ライブ音楽</div></div>
+      </div>
+      <div class="scout-status"><span class="dot"></span><span id="txt3">待機中</span></div>
+      <div class="scout-finds" id="cnt3">0 <span>件</span></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="deployBtn" onclick="deploy()">スカウトを配置</button>
+    <button class="btn ghost" id="resetBtn" onclick="reset()">リセット</button>
+    <span class="filter-hint">スカウトをクリックで<b>全ビューを絞り込み</b></span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-feed" onclick="showView('feed')">フィード</button>
+    <button class="tab" id="tab-map" onclick="showView('map')">マップ</button>
+    <button class="tab" id="tab-timeline" onclick="showView('timeline')">タイムライン</button>
+  </div>
+
+  <!-- View: live feed -->
+  <div class="panel show" id="panel-feed">
+    <div class="console">
+      <div class="console-head">
+        <span class="console-title">リアルタイム情報フィード</span>
+        <span class="console-stats" id="stats">情報源: 0 · 投稿: 0 · 検証済: 0</span>
+      </div>
+      <div class="feed" id="feed">
+        <div class="feed-item" id="feed0" data-scout="CS">
+          <div class="feed-time">06:12</div>
+          <div class="feed-body">
+            <span class="feed-tag" style="background:#F4E7D2;color:#6B3E08;">コーヒースカウト</span>
+            <p class="feed-text">Instagramを走査：<strong>#隠れ家 のタグ付き投稿を7件検出</strong>。@aonekosha が06:03に投稿——本日限定の春のブレンドを告知。投稿は今夜削除予定。</p>
+          </div>
+        </div>
+        <div class="feed-item" id="feed1" data-scout="PH">
+          <div class="feed-time">09:45</div>
+          <div class="feed-body">
+            <span class="feed-tag" style="background:#DAF0E6;color:#0B5540;">ペーパーハンター</span>
+            <p class="feed-text">ブログ更新：Kichijoji Walker が、<strong>ZINE LAB で京都ペーパーエキスポの zine が再入荷</strong>したと報告。30部限り、再版なし。</p>
+          </div>
+        </div>
+        <div class="feed-item" id="feed2" data-scout="ME">
+          <div class="feed-time">13:30</div>
+          <div class="feed-body">
+            <span class="feed-tag" style="background:#E6E3FA;color:#372F86;">マーケットアイ</span>
+            <p class="feed-text">イベントAPI同期：<strong>井の頭ハンドメイドマーケット開催中、23店舗</strong>。7番の陶芸家が出店——例年14:00までに完売。</p>
+          </div>
+        </div>
+        <div class="feed-item" id="feed3" data-scout="NE">
+          <div class="feed-time">16:55</div>
+          <div class="feed-body">
+            <span class="feed-tag" style="background:#F8E4DB;color:#6E2A11;">ナイトイヤー</span>
+            <p class="feed-text">Twitter監視：<strong>@hanchika_jam が今夜19:30のサックストリオを告知</strong>。20席。前回は19:00までに満席。</p>
+          </div>
+        </div>
+        <div class="feed-item verified" id="feed4">
+          <div class="feed-time">17:02</div>
+          <div class="feed-body">
+            <span class="feed-tag" style="background:#EAF3DE;color:#2C5410;">クロス検証</span>
+            <p class="feed-text"><strong>Blue Cat Coffee を3重に確認。</strong>Instagramの投稿が、2024年のブログレビューと本日のマーケットサイトの推薦と一致。</p>
+            <span class="feed-verify">独立した3つの情報源が一致 · 信頼度：高</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- View: neighborhood map (3D tilted) -->
+  <div class="panel" id="panel-map">
+    <div class="map" id="mapView">
+      <div class="map-plane" id="mapPlane">
+        <svg class="map-base" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <line x1="-10" y1="64" x2="330" y2="92" stroke="#E6E0D0" stroke-width="7"/>
+          <line x1="150" y1="-10" x2="188" y2="210" stroke="#E6E0D0" stroke-width="7"/>
+          <line x1="160" y1="52" x2="330" y2="34" stroke="#E9E4D6" stroke-width="4.5"/>
+          <line x1="42" y1="-10" x2="72" y2="120" stroke="#E9E4D6" stroke-width="4.5"/>
+          <path d="M-10 118 Q 30 98 74 108 Q 128 120 146 152 Q 156 186 120 210 L -10 210 Z" fill="#DCE6C6" opacity="0.9"/>
+          <ellipse cx="66" cy="168" rx="40" ry="18" fill="#CFE0E6"/>
+          <rect x="176" y="86" width="18" height="18" rx="3" fill="#FFFFFF" stroke="#C9C3B4" stroke-width="1.4" transform="rotate(45 185 95)"/>
+          <text x="185" y="117" font-size="8.5" fill="#8B877C" text-anchor="middle" font-family="system-ui">吉祥寺駅</text>
+          <text x="46" y="150" font-size="8.5" fill="#7E8A5F" font-family="system-ui">井の頭公園</text>
+        </svg>
+        <div class="map-sweep"></div>
+        <div id="mapPins"></div>
+      </div>
+      <div class="map-cap">吉祥寺エリア · 本日の発見</div>
+    </div>
+  </div>
+
+  <!-- View: urgency timeline -->
+  <div class="panel" id="panel-timeline">
+    <div class="timeline">
+      <div class="tl-head">
+        <span class="tl-head-title">消えるまでのタイムライン</span>
+        <span class="tl-head-note">バー＝なくなるまでの残り時間</span>
+      </div>
+      <div class="tl-scale" id="tlScale"></div>
+      <div id="tlLanes"></div>
+    </div>
+  </div>
+
+  <div class="xref" id="xref">
+    <p class="xref-title">スウォームがこの推薦を組み立てた過程</p>
+    <div class="xref-chain">
+      <span class="xref-node" style="background:#F4E7D2;color:#6B3E08;">Instagram @aonekosha</span>
+      <span class="xref-arrow">+</span>
+      <span class="xref-node" style="background:#DAF0E6;color:#0B5540;">Walker ブログレビュー</span>
+      <span class="xref-arrow">+</span>
+      <span class="xref-node" style="background:#E6E3FA;color:#372F86;">マーケットサイトのリンク</span>
+    </div>
+    <div class="xref-result">Blue Cat Coffee — 本日のおすすめの最上位に昇格。スカウトは18:00に再確認します。</div>
+  </div>
+
+  <p class="foot">
+    稼働基盤：<b>Daytona</b> · <b>Qwen Cloud</b> · <b>GMI Cloud</b> · <b>Nosana</b> · <b>ai&amp;</b> — <b>Qoder</b> で構築
+  </p>
+
+</div>
+
+<script>
+  /* ---------- Single source of truth: one normalized array, three renderers ---------- */
+  var SCOUTS = [
+    { key: 'CS', name: 'コーヒースカウト', color: '#B26B12' },
+    { key: 'PH', name: 'ペーパーハンター', color: '#1D8F6B' },
+    { key: 'ME', name: 'マーケットアイ',   color: '#6E63D6' },
+    { key: 'NE', name: 'ナイトイヤー',     color: '#CF5327' }
+  ];
+
+  // Each discovery is what a scout surfaced today (Qwen fills name/expire/urgency from JP text).
+  // Extended contract: sources[] = provenance chain, confidence = cross-verify score (0–1).
+  var discoveries = [
+    { scout: 0, name: 'Blue Cat Coffee',        sub: '喫茶店',           map: { x: 63, y: 33 }, found: '06:12', expire: '24:00', deadline: '今夜まで',
+      confidence: 0.94, sources: [
+        { platform: 'Instagram', handle: '@aonekosha', time: '06:03', snippet: '本日限定の春ブレンド、隠れ家にて' },
+        { platform: 'Blog', handle: 'Kichijoji Walker', time: '2024-11', snippet: 'Blue Cat Coffee レビュー' },
+        { platform: 'Event', handle: 'tezukuriichi.jp', time: '13:30', snippet: 'おすすめ出店リストに掲載' }
+      ] },
+    { scout: 1, name: 'ZINE LAB',               sub: 'ペーパーエキスポ',  map: { x: 40, y: 26 }, found: '09:45', expire: '24:00', deadline: '残り30部',
+      confidence: 0.72, sources: [
+        { platform: 'Blog', handle: 'Kichijoji Walker', time: '09:30', snippet: '京都ペーパーエキスポ zine 再入荷、30部限り' }
+      ] },
+    { scout: 2, name: 'ハンドメイドマーケット',  sub: '7番',              map: { x: 22, y: 70 }, found: '13:30', expire: '14:00', deadline: '14:00に完売',
+      confidence: 0.68, sources: [
+        { platform: 'Event API', handle: 'tezukuriichi.jp', time: '13:00', snippet: '23店舗出店中、7番陶芸家あり' }
+      ] },
+    { scout: 3, name: 'hanchika jam',           sub: 'サックス',          map: { x: 74, y: 60 }, found: '16:55', expire: '19:30', deadline: '19:30開演 · 20席',
+      confidence: 0.81, sources: [
+        { platform: 'Twitter', handle: '@hanchika_jam', time: '16:40', snippet: '今夜19:30 サックストリオ、20席限定' }
+      ] }
+  ];
+  var VERIFIED = 0;              // Blue Cat Coffee earns the cross-verify halo at step 4
+  var counts = [7, 3, 23, 4];   // volume per scout (posts / articles / stalls / mentions)
+
+  var step = 0;
+  var timers = [];
+  var rafs = [];
+  var activeFilter = null;
+
+  /* time "HH:MM" -> x% across a 06:00–24:00 axis (18h span) */
+  function tToX(t) {
+    var p = t.split(':');
+    var h = (+p[0]) + (+p[1]) / 60;
+    return Math.max(0, Math.min(100, (h - 6) / 18 * 100));
+  }
+
+  /* ---------- Urgency: 0 (relaxed) → 1 (about to vanish) ---------- */
+  function urgency(d) {
+    var f = d.found.split(':'), e = d.expire.split(':');
+    var fH = (+f[0]) + (+f[1]) / 60, eH = (+e[0]) + (+e[1]) / 60;
+    var span = eH - fH;
+    if (span <= 0.5) return 1;
+    if (span >= 12) return 0.15;
+    return Math.min(1, Math.max(0.15, 1 - (span - 0.5) / 11.5));
+  }
+
+  /* ---------- Build map pins from data (3D lift = urgency) ---------- */
+  function buildMap() {
+    var host = document.getElementById('mapPins');
+    host.innerHTML = '';
+    discoveries.forEach(function (d) {
+      var s = SCOUTS[d.scout];
+      var lift = Math.round(10 + urgency(d) * 28); // 10px relaxed → 38px urgent
+      var pin = document.createElement('div');
+      pin.className = 'pin';
+      pin.id = 'pin' + d.scout;
+      pin.setAttribute('data-scout', s.key);
+      pin.style.left = d.map.x + '%';
+      pin.style.top = d.map.y + '%';
+      pin.style.setProperty('--accent', s.color);
+      pin.style.setProperty('--lift', lift);
+      pin.innerHTML =
+        '<span class="pin-shadow"></span>' +
+        '<span class="pin-stem"></span>' +
+        '<span class="pin-halo"></span>' +
+        '<span class="pin-dot"></span>' +
+        '<span class="pin-label">' + d.name + '<b>' + s.key + ' · ' + d.sub + '</b></span>';
+      host.appendChild(pin);
+    });
+  }
+
+  /* ---------- Build timeline axis + lanes from data ---------- */
+  function buildTimeline() {
+    var scale = document.getElementById('tlScale');
+    scale.innerHTML = '';
+    ['06', '09', '12', '15', '18', '21', '24'].forEach(function (h, i) {
+      var tick = document.createElement('span');
+      tick.className = 'tl-tick';
+      tick.style.left = (i / 6 * 100) + '%';
+      tick.textContent = h;
+      scale.appendChild(tick);
+    });
+
+    var lanes = document.getElementById('tlLanes');
+    lanes.innerHTML = '';
+    SCOUTS.forEach(function (s, i) {
+      var d = discoveries[i];
+      var xF = tToX(d.found);
+      var xE = tToX(d.expire);
+      var lane = document.createElement('div');
+      lane.className = 'tl-lane';
+      lane.id = 'tl' + i;
+      lane.setAttribute('data-scout', s.key);
+      lane.style.setProperty('--accent', s.color);
+
+      // name label: left-align when the marker is near the axis start
+      var nameStyle = xF < 12 ? 'left:0;' : 'left:' + xF + '%;transform:translateX(-50%);';
+      // deadline label: sit right of short bars, left of bars that end near the edge
+      var dl = xE <= 60
+        ? 'left:' + xE + '%;transform:translateX(8px);'
+        : 'left:' + xE + '%;transform:translateX(calc(-100% - 8px));';
+
+      lane.innerHTML =
+        '<div class="tl-chip">' + s.key + '</div>' +
+        '<div class="tl-track">' +
+          '<span class="tl-name" style="' + nameStyle + '">' + d.name + '</span>' +
+          '<span class="tl-bar" style="left:' + xF + '%;width:' + (xE - xF) + '%;"></span>' +
+          '<span class="tl-marker" style="left:' + xF + '%;"></span>' +
+          '<span class="tl-deadline" style="' + dl + '">' + d.deadline + '</span>' +
+        '</div>';
+      lanes.appendChild(lane);
+    });
+  }
+
+  /* ---------- View switching ---------- */
+  function showView(v) {
+    ['feed', 'map', 'timeline'].forEach(function (name) {
+      document.getElementById('panel-' + name).classList.toggle('show', name === v);
+      document.getElementById('tab-' + name).classList.toggle('active', name === v);
+    });
+  }
+
+  /* ---------- Cross-view filtering by scout ---------- */
+  function filterScout(i) {
+    if (activeFilter === i) { clearFilter(); return; }
+    activeFilter = i;
+    var key = SCOUTS[i].key;
+    var cards = document.querySelectorAll('.scout-card');
+    for (var c = 0; c < cards.length; c++) cards[c].classList.toggle('selected', c === i);
+    var items = document.querySelectorAll('[data-scout]');
+    for (var k = 0; k < items.length; k++) {
+      if (items[k].classList.contains('scout-card')) continue;
+      items[k].classList.toggle('dim', items[k].getAttribute('data-scout') !== key);
+    }
+  }
+  function clearFilter() {
+    activeFilter = null;
+    var cards = document.querySelectorAll('.scout-card');
+    for (var c = 0; c < cards.length; c++) cards[c].classList.remove('selected');
+    var dimmed = document.querySelectorAll('.dim');
+    for (var k = 0; k < dimmed.length; k++) dimmed[k].classList.remove('dim');
+  }
+
+  /* ---------- Count-up ---------- */
+  function animateCount(el, target) {
+    var start = performance.now(), dur = 900;
+    function frame(now) {
+      var p = Math.min((now - start) / dur, 1);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.innerHTML = Math.round(eased * target) + ' <span>件</span>';
+      if (p < 1) rafs.push(requestAnimationFrame(frame));
+    }
+    rafs.push(requestAnimationFrame(frame));
+  }
+
+  /* ---------- Deploy sequence drives all three views ---------- */
+  function deploy() {
+    var btn = document.getElementById('deployBtn');
+    btn.disabled = true;
+    btn.textContent = '配置完了';
+    document.getElementById('liveBadge').classList.add('on');
+    document.getElementById('badgeText').textContent = '稼働中 · 4体';
+    document.getElementById('mapView').classList.add('live');
+    next();
+  }
+
+  function next() {
+    if (step <= 3) {
+      var card = document.getElementById('scout' + step);
+      card.classList.add('active', 'crawling');
+      document.getElementById('txt' + step).textContent = '収集中';
+      // reveal this scout's find across every view at once
+      document.getElementById('feed' + step).classList.add('visible');
+      document.getElementById('pin' + step).classList.add('visible');
+      document.getElementById('tl' + step).classList.add('visible');
+      animateCount(document.getElementById('cnt' + step), counts[step]);
+      step++;
+      timers.push(setTimeout(next, 1250));
+    } else if (step === 4) {
+      document.getElementById('feed4').classList.add('visible');
+      document.getElementById('pin' + VERIFIED).classList.add('confirmed');
+      document.getElementById('tl' + VERIFIED).classList.add('confirmed');
+      var posts = counts.reduce(function (a, b) { return a + b; }, 0);
+      document.getElementById('stats').textContent =
+        '情報源: ' + counts.length + ' · 投稿: ' + posts + ' · 検証済: 1';
+      step++;
+      timers.push(setTimeout(next, 1000));
+    } else {
+      document.getElementById('xref').classList.add('visible');
+      for (var i = 0; i < 4; i++) {
+        document.getElementById('scout' + i).classList.remove('crawling');
+        document.getElementById('scout' + i).classList.add('monitoring');
+        document.getElementById('txt' + i).textContent = '監視中';
+      }
+    }
+  }
+
+  function reset() {
+    timers.forEach(clearTimeout);
+    rafs.forEach(cancelAnimationFrame);
+    timers = [];
+    rafs = [];
+    step = 0;
+    clearFilter();
+
+    var btn = document.getElementById('deployBtn');
+    btn.disabled = false;
+    btn.textContent = 'スカウトを配置';
+    document.getElementById('liveBadge').classList.remove('on');
+    document.getElementById('badgeText').textContent = '待機中';
+    document.getElementById('mapView').classList.remove('live');
+
+    for (var i = 0; i < 4; i++) {
+      document.getElementById('scout' + i).classList.remove('active', 'crawling', 'monitoring');
+      document.getElementById('txt' + i).textContent = '待機中';
+      document.getElementById('cnt' + i).innerHTML = '0 <span>件</span>';
+      document.getElementById('pin' + i).classList.remove('visible', 'confirmed');
+      document.getElementById('tl' + i).classList.remove('visible', 'confirmed');
+    }
+    for (var f = 0; f <= 4; f++) {
+      document.getElementById('feed' + f).classList.remove('visible');
+    }
+    document.getElementById('stats').textContent = '情報源: 0 · 投稿: 0 · 検証済: 0';
+    document.getElementById('xref').classList.remove('visible');
+  }
+
+  buildMap();
+  buildTimeline();
+
+  /* ---------- Mouse parallax on 3D map plane ---------- */
+  (function () {
+    var mapEl = document.getElementById('mapView');
+    var plane = document.getElementById('mapPlane');
+    if (!mapEl || !plane) return;
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var isMobile = window.matchMedia('(max-width: 640px)').matches;
+    if (reduceMotion || isMobile) return;
+    mapEl.addEventListener('mousemove', function (e) {
+      var rect = mapEl.getBoundingClientRect();
+      var dx = (e.clientX - rect.left) / rect.width - 0.5;
+      var dy = (e.clientY - rect.top) / rect.height - 0.5;
+      plane.style.transform =
+        'rotateX(' + (48 - dy * 4) + 'deg) rotateZ(' + (dx * 2) + 'deg) scale(0.92)';
+    });
+    mapEl.addEventListener('mouseleave', function () {
+      plane.style.transform = 'rotateX(48deg) scale(0.92)';
+    });
+  })();
+</script>
+</body>
+</html>

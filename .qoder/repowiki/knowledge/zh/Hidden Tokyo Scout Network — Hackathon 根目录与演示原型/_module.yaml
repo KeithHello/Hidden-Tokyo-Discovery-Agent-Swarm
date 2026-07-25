@@ -1,0 +1,11 @@
+schema_version: 1
+module_path: ""
+title: Hidden Tokyo Scout Network — Hackathon 根目录与演示原型
+scope:
+    - README.md
+    - DEMO_SCRIPT.md
+    - DEVELOPMENT_PLAN.md
+    - prototype.html
+source_files: []
+depends_on: []
+related_to: []
