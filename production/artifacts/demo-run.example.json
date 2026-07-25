@@ -1,0 +1,46 @@
+{
+  "runId": "demo-example-redacted",
+  "status": "completed",
+  "mode": "live_sources_local_fallback",
+  "request": {
+    "area": "吉祥寺",
+    "durationMinutes": 90,
+    "mood": "静かに探索"
+  },
+  "sources": [
+    {
+      "id": "park-official",
+      "title": "井の頭恩賜公園",
+      "status": "live",
+      "url": "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/seibuk/inokashira/"
+    },
+    {
+      "id": "park-guide",
+      "title": "井の頭恩賜公園 ガイド",
+      "status": "live",
+      "url": "https://www.tokyo-park.or.jp/park/inokashira/index.html"
+    }
+  ],
+  "route": {
+    "stops": [
+      {
+        "name": "井の頭恩賜公園",
+        "type": "park",
+        "verification": "verified"
+      },
+      {
+        "name": "NEPO 吉祥寺",
+        "type": "music",
+        "verification": "source-backed"
+      }
+    ]
+  },
+  "partnerHealth": {
+    "daytona": "not_configured",
+    "qwen": "not_configured",
+    "gmi": "not_configured",
+    "aiand": "not_configured",
+    "nosana": "not_configured"
+  },
+  "note": "Sanitized example. It is intentionally not presented as a full live Partner run. Configure server credentials to produce live_partner_pipeline."
+}

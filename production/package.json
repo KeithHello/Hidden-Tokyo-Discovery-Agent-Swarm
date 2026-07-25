@@ -1,0 +1,17 @@
+{
+  "name": "hidden-tokyo-production",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/local-server.mjs",
+    "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "preview": "node scripts/local-server.mjs --dist",
+    "test": "node --test tests/orchestrator.test.mjs tests/sites-worker.test.mjs",
+    "test:sites": "node --test tests/sites-worker.test.mjs",
+    "partner:smoke": "node scripts/partner-smoke.mjs"
+  },
+  "devDependencies": {
+    "vite": "6.4.2"
+  }
+}
